@@ -146,23 +146,29 @@ Un script por trigger con casos **exitosos**, **bloqueados** y **verificaciones*
 
 | # | Endpoint | Módulo | Notas |
 |---|---|---|---|
-| E1 | `POST /api/corridas` | corridas | Crea la corrida y genera su `corrida_escala` a partir de `ruta_escala` (en una transacción) |
-| E2 | `PATCH /api/corridas/:id/cancelar` | corridas | Devuelve el resumen de lo que T1 cambió en cascada |
-| E3 | `POST /api/corridas/:id/asignar-conductor` | corridas | Rol TITULAR/RELEVO |
-| E4 | `POST /api/corridas/:id/asignar-anden` | corridas | |
-| E5 | `POST /api/boletos` | boletos | Calcula el total con tarifa por tramo + descuento; registra el pago |
-| E6 | `PATCH /api/boletos/:id/cambiar-asiento` | boletos | Acepta `observacion_cambio` |
-| E7 | `POST /api/boletos/:id/equipaje` | equipaje | Genera el `codigo_talon` |
-| E8 | `PATCH /api/equipaje/:id/estado` | equipaje | |
+| E1 | `POST /api/corridas` | corridas | Valida ruta activa, tarifa del servicio y fecha futura; crea la corrida y su `corrida_escala` en una transacción |
+| E2 | `PATCH /api/corridas/:id/cancelar` | corridas | Devuelve la cascada de T1 (boletos, conductores, unidad, andenes, equipaje); 409 si ya está cancelada o finalizada |
+| E3 | `POST /api/corridas/:id/asignar-conductor` | corridas | Rol TITULAR/RELEVO; los índices únicos responden con mensaje claro |
+| E4 | `POST /api/corridas/:id/asignar-anden` | corridas | Ventana calculada con el itinerario (SALIDA: `minutos` previos; LLEGADA: `minutos` posteriores; 20 por defecto) |
+| E5 | `POST /api/boletos` | boletos | Precio = suma de tramos − descuento (MENOR < 12, INAPAM ≥ 60, REDONDO con regreso); registra el pago; `regreso` vende ida y vuelta vinculadas, todo o nada |
+| E6 | `PATCH /api/boletos/:id/cambiar-asiento` | boletos | Solo boletos activos; siempre envía `observacion_cambio` |
+| E7 | `POST /api/boletos/:id/equipaje` | equipaje | Genera el `codigo_talon`; solo boletos activos |
+| E8 | `PATCH /api/equipaje/:id/estado` | equipaje | Valida la transición; `codigo_talon` marca `validado_por_talon`; ENTREGADO sin talón lo bloquea T5 |
 
-Además se necesita un endpoint para asignar unidad a la corrida (`POST /api/corridas/:id/asignar-unidad`): T3 lo requiere para revisar la licencia y E5 para saber qué asientos hay.
+`POST /api/corridas/:id/asignar-unidad` (T7): exige la misma distribución que la corrida; con `"reemplazar": true` marca la unidad anterior como REEMPLAZADA en la misma transacción.
 
 Consultas de apoyo para el frontend:
-- `GET /api/corridas` y `GET /api/corridas/:id` (detalle con asignaciones, andenes y boletos).
-- `GET /api/corridas/:id/asientos?origen=&destino=` (disponibilidad por tramo).
-- `GET /api/boletos/:id/historial`, `GET /api/equipaje/:id/historial`.
+- `GET /api/corridas?estado=&desde=&hasta=&id_ruta=` y `GET /api/corridas/:id` (escalas, unidades, conductores, andenes y boletos).
+- `GET /api/corridas/:id/asientos?origen=&destino=` (disponibilidad por tramo y tramos ocupados de cada asiento).
+- `GET /api/boletos/cotizacion`, `GET /api/boletos?folio=`, `GET /api/boletos/:id` (pagos y equipaje), `GET /api/boletos/:id/historial`.
+- `GET /api/equipaje?codigo_talon=`, `GET /api/equipaje/:id` (con `estados_siguientes`), `GET /api/equipaje/:id/historial`.
+- `GET /api/distribuciones` (catálogo para E1).
 
-**Listo cuando:** cada endpoint responde bien en su caso válido y devuelve el 409 con el nombre del trigger en su caso bloqueado (probado con un archivo `.http` o una colección de Postman/Thunder Client).
+Pruebas:
+- `backend/tests/api.test.js` (`npm test`): 37 casos; cada endpoint con su caso válido y el 409 con el nombre del trigger, más los rollbacks de reemplazo de unidad y viaje redondo. Crea sus corridas 45 días adelante y las cancela al terminar.
+- `backend/requests.http`: guion de demo con los datos del seed (REST Client de VS Code).
+
+**Listo cuando:** cada endpoint responde bien en su caso válido y devuelve el 409 con el nombre del trigger en su caso bloqueado.
 
 ---
 
