@@ -101,6 +101,7 @@ ordinario/
   - Un andén con `cupo_maximo = 1` para provocar el bloqueo de T4.
   - Autobuses de distintas distribuciones y uno en mantenimiento.
 - Algunos pasajeros de prueba (no hay endpoint para crearlos).
+- Operación de demostración con fechas relativas a `CURRENT_DATE`: 6 corridas (C1–C6) con unidades, conductores, andenes, boletos, pagos y equipaje, pensadas para provocar cada trigger. El catálogo de escenarios está al final de `03_seed.sql`.
 
 **Listo cuando:** `docker compose down -v && docker compose up --build db` deja la BD poblada y lista.
 
