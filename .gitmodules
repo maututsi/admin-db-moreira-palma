@@ -1,0 +1,6 @@
+[submodule "ordinario/api"]
+	path = ordinario/api
+	url = https://github.com/maututsi/rutamaya-api.git
+[submodule "ordinario/frontend"]
+	path = ordinario/frontend
+	url = https://github.com/maututsi/rutamaya-frontend.git

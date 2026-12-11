@@ -1,10 +1,14 @@
+# La API (api/) y el frontend (frontend/) son submódulos de git:
+#   api/      → https://github.com/maututsi/rutamaya-api
+#   frontend/ → https://github.com/maututsi/rutamaya-frontend
+# Clona con: git clone --recurse-submodules <repo>
 name: rutamaya
 
 services:
   db:
-    # La imagen copia db/init/*.sql a /docker-entrypoint-initdb.d/ (ver db/Dockerfile)
+    # La imagen copia api/db/init/*.sql a /docker-entrypoint-initdb.d/ (ver api/db/Dockerfile)
     build:
-      context: ./db
+      context: ./api/db
       dockerfile: Dockerfile
     image: rutamaya-db
     container_name: rutamaya_db
@@ -27,7 +31,7 @@ services:
 
   api:
     build:
-      context: ./backend
+      context: ./api/backend
       dockerfile: Dockerfile
     image: rutamaya-api
     container_name: rutamaya_api

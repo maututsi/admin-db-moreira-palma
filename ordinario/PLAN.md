@@ -10,35 +10,30 @@
 
 ```
 ordinario/
-├── docker-compose.yml
+├── docker-compose.yml           # db · api · web · pgadmin
 ├── .env.example
 ├── README.md
 ├── PLAN.md
 ├── docs/
-│   └── rutamaya.dbml            # diagrama (dbdiagram.io)
-├── db/
-│   ├── Dockerfile               # FROM postgres:16 + COPY init/ → /docker-entrypoint-initdb.d/
-│   ├── init/
-│   │   ├── 01_schema.sql
-│   │   ├── 02_triggers.sql
-│   │   └── 03_seed.sql
-│   └── tests/                   # escenarios SQL de cada trigger
-│       ├── _helpers.sql
-│       ├── 01_t1_cancelar_corrida.sql … 07_t7_asignar_unidad.sql
-│       └── run_all.sh, run_all.ps1
-├── backend/
-│   ├── Dockerfile, .env.example
-│   ├── package.json
-│   └── src/
-│       ├── app.js, server.js, routes.js, config.js
-│       ├── db/ (pool.js, transaction.js)
-│       ├── middlewares/ (errorHandler.js, validate.js)
-│       ├── utils/ (errores.js, respuesta.js)
-│       └── modules/ (salud, catalogos, corridas, boletos, equipaje)
-└── frontend/
-    ├── Dockerfile
-    └── src/ (api/, pages/, components/)
+│   ├── rutamaya.dbml            # diagrama (dbdiagram.io)
+│   └── GUION_DEMO.md
+├── pgadmin/servers.json
+├── api/                         # submódulo → github.com/maututsi/rutamaya-api
+│   ├── docker-compose.yml       # db + api, para levantar la API sola
+│   ├── db/
+│   │   ├── Dockerfile           # FROM postgres:16 + COPY init/ → /docker-entrypoint-initdb.d/
+│   │   ├── init/                # 01_schema.sql · 02_triggers.sql · 03_seed.sql
+│   │   └── tests/               # _helpers.sql · 01_t1 … 07_t7 · run_all.sh, run_all.ps1
+│   └── backend/
+│       ├── Dockerfile, .env.example, package.json
+│       ├── src/                 # app.js, server.js, routes.js, config.js, db/, middlewares/, utils/, modules/
+│       └── tests/api.test.js, requests.http
+└── frontend/                    # submódulo → github.com/maututsi/rutamaya-frontend
+    ├── Dockerfile, nginx.conf
+    └── src/ (api/, components/, hooks/, pages/, utils/)
 ```
+
+> La entrega pide repositorios separados de API y frontend: `api/` (backend + db) y `frontend/` son submódulos de git con el historial de sus etapas. Clonar con `git clone --recurse-submodules`.
 
 ---
 

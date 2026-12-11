@@ -11,17 +11,33 @@ Las reglas de negocio viven en la base de datos: **7 triggers en PostgreSQL** bl
 | Interfaz | React 19 · Vite · React Router · nginx |
 | Infraestructura | Docker Compose (db, api, web, pgAdmin) |
 
+### Repositorios
+
+La API y el frontend se entregan como repositorios propios y aquí están incluidos como **submódulos de git**:
+
+| Carpeta | Repositorio | Contenido |
+|---|---|---|
+| `api/` | [maututsi/rutamaya-api](https://github.com/maututsi/rutamaya-api) | Base de datos (`db/`: schema, triggers, seed y pruebas SQL) y API (`backend/`); se puede levantar sola con su propio `docker-compose.yml` |
+| `frontend/` | [maututsi/rutamaya-frontend](https://github.com/maututsi/rutamaya-frontend) | Interfaz en React |
+
+Este repositorio junta los dos con pgAdmin, el diagrama, el guion de demo y el plan.
+
 ---
 
 ## Cómo levantarlo
 
-Requisito: **Docker Desktop**. Node 22+ solo hace falta para correr las pruebas de la API o desarrollar fuera de Docker.
+Requisito: **Docker Desktop** y git. Node 22+ solo hace falta para correr las pruebas de la API o desarrollar fuera de Docker.
+
+Clona con los submódulos (si ya clonaste sin ellos, usa `git submodule update --init`):
 
 ```powershell
-docker compose up -d --build
+git clone --recurse-submodules https://github.com/maututsi/admin-db-moreira-palma.git
+```
+```powershell
+cd admin-db-moreira-palma/ordinario; docker compose up -d --build
 ```
 
-La primera vez tarda 2–3 minutos (descarga imágenes y compila). La base se crea vacía y los scripts de `db/init/` la llenan en orden: schema → triggers → seed.
+La primera vez tarda 2–3 minutos (descarga imágenes y compila). La base se crea vacía y los scripts de `api/db/init/` la llenan en orden: schema → triggers → seed.
 
 | Servicio | Dirección | Credenciales |
 |---|---|---|
@@ -58,15 +74,17 @@ docker compose up -d --build
 ├── docs/
 │   ├── rutamaya.dbml           diagrama entidad-relación (dbdiagram.io)
 │   └── GUION_DEMO.md           guion de la presentación
-├── db/
-│   ├── Dockerfile              copia init/ a /docker-entrypoint-initdb.d/
-│   ├── init/                   01_schema.sql · 02_triggers.sql · 03_seed.sql
-│   └── tests/                  pruebas SQL de cada trigger + run_all.sh / run_all.ps1
-├── backend/
-│   ├── src/                    app.js · db/ · middlewares/ · modules/{catalogos,corridas,boletos,equipaje}
-│   ├── tests/api.test.js       pruebas de la API (node:test)
-│   └── requests.http           peticiones de ejemplo (REST Client)
-├── frontend/
+├── api/                        submódulo → rutamaya-api
+│   ├── docker-compose.yml      db + api (para levantar la API sola)
+│   ├── db/
+│   │   ├── Dockerfile          copia init/ a /docker-entrypoint-initdb.d/
+│   │   ├── init/               01_schema.sql · 02_triggers.sql · 03_seed.sql
+│   │   └── tests/              pruebas SQL de cada trigger + run_all.sh / run_all.ps1
+│   └── backend/
+│       ├── src/                app.js · db/ · middlewares/ · modules/{catalogos,corridas,boletos,equipaje}
+│       ├── tests/api.test.js   pruebas de la API (node:test)
+│       └── requests.http       peticiones de ejemplo (REST Client)
+├── frontend/                   submódulo → rutamaya-frontend
 │   ├── src/                    api/ · components/ · hooks/ · pages/
 │   └── nginx.conf              sirve la app y reenvía /api a la API
 └── pgadmin/servers.json        registro del servidor en pgAdmin
@@ -165,16 +183,16 @@ Cada bloqueo aparece como un aviso con el nombre del trigger (por ejemplo **T7 �
 Con los contenedores levantados:
 
 ```powershell
-.\db\tests\run_all.ps1
+.\api\db\tests\run_all.ps1
 ```
-Pruebas SQL (en Git Bash: `bash db/tests/run_all.sh`). 7 scripts, uno por trigger, con 102 casos: éxitos, bloqueos (verificando el `HINT`) y comprobaciones del estado. Cada script crea sus propios datos y termina en `ROLLBACK`.
+Pruebas SQL (en Git Bash: `bash api/db/tests/run_all.sh`). 7 scripts, uno por trigger, con 102 casos: éxitos, bloqueos (verificando el `HINT`) y comprobaciones del estado. Cada script crea sus propios datos y termina en `ROLLBACK`.
 
 ```powershell
-cd backend; npm test
+cd api/backend; npm test
 ```
 Pruebas de la API (37 casos): cada endpoint con su caso válido y su 409, incluidos los rollbacks del reemplazo de autobús y del viaje redondo. No requiere `npm install`.
 
-`backend/requests.http` tiene las peticiones del guion para la extensión REST Client de VS Code.
+`api/backend/requests.http` tiene las peticiones del guion para la extensión REST Client de VS Code.
 
 ---
 
@@ -183,11 +201,26 @@ Pruebas de la API (37 casos): cada endpoint con su caso válido y su 409, inclui
 Con la base levantada (`docker compose up -d db`):
 
 ```powershell
-cd backend; npm install; npm run dev
+cd api/backend; npm install; npm run dev
 ```
-La API lee `backend/.env` (ver `backend/.env.example`) y se reinicia al guardar.
+La API lee `api/backend/.env` (ver `api/backend/.env.example`) y se reinicia al guardar.
 
 ```powershell
 cd frontend; npm install; npm run dev
 ```
 La interfaz queda en http://localhost:5173 y Vite reenvía `/api` a la API de Docker (`http://localhost:4000`). Si la API corre con `npm run dev` (puerto 3000), arranca Vite con `$env:API_URL='http://localhost:3000'; npm run dev`.
+
+---
+
+## Trabajar con los submódulos
+
+Cada submódulo es un repositorio completo: los cambios se hacen, se confirman y se suben dentro de su carpeta, y después este repositorio registra la nueva versión.
+
+```powershell
+cd api; git add .; git commit -m "…"; git push
+```
+```powershell
+cd ..; git add api; git commit -m "Actualiza la API"; git push
+```
+
+Para traer los últimos cambios de los dos submódulos: `git submodule update --remote`.

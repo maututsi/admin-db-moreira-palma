@@ -22,6 +22,8 @@ Recorrido por la interfaz que muestra cada endpoint (E1–E8) y cada trigger (T1
 
 ## 0. Arranque
 
+Desde `ordinario/`, con los submódulos descargados (`git submodule update --init` si la carpeta `api/` o `frontend/` está vacía):
+
 ```powershell
 docker compose down -v
 docker compose up -d --build
@@ -144,13 +146,13 @@ Después de cancelar:
 ## 10. Evidencia sin interfaz
 
 ```powershell
-.\db\tests\run_all.ps1
+.\api\db\tests\run_all.ps1
 ```
 Pruebas SQL de los 7 triggers: 102 casos, cada uno en una transacción con rollback.
 
 ```powershell
-cd backend; npm test
+cd api/backend; npm test
 ```
 Pruebas de la API: 37 casos, cada endpoint con su caso válido y el 409 del trigger.
 
-`backend/requests.http` tiene las mismas peticiones del guion para la extensión REST Client de VS Code.
+`api/backend/requests.http` tiene las mismas peticiones del guion para la extensión REST Client de VS Code.
