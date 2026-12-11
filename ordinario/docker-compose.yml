@@ -46,6 +46,20 @@ services:
       db:
         condition: service_healthy
 
+  web:
+    # React compilado y servido por nginx, que además reenvía /api a la API
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: rutamaya-web
+    container_name: rutamaya_web
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
   pgadmin:
     image: dpage/pgadmin4:8
     container_name: rutamaya_pgadmin

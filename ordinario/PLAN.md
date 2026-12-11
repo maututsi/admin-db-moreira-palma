@@ -174,14 +174,16 @@ Pruebas:
 
 ## Etapa 7 — Frontend (React + Vite)
 
-- Cliente `api/` que normalice las respuestas `{ ok, data | error }`.
-- Componente de notificación que muestre los errores **con el nombre del trigger** que bloqueó.
+- React 19 + Vite 8 + React Router; CSS propio (paleta azul noche · índigo · coral), sin librerías de interfaz.
+- `api/cliente.js` normaliza `{ ok, data | error }` y lanza `ApiError` con `code`, `trigger`, `detalles` y `restriccion`; `api/rutamaya.js` tiene una función por endpoint.
+- `Notificaciones`: avisos flotantes; los bloqueos muestran **el nombre del trigger** (p. ej. "T7 · Asignación de unidad") y se quedan hasta cerrarlos.
+- Hooks `useCarga` (lecturas) y `useAccion` (operaciones con aviso de éxito o error).
 - Pantallas:
-  1. **Corridas:** listado + crear (E1) + cancelar (E2) con el resumen de la cascada.
-  2. **Detalle de corrida:** asignar unidad, conductor (E3) y andén (E4); itinerario de escalas.
-  3. **Venta de boletos:** elegir corrida y tramo, mapa de asientos por tramo, vender (E5), cambiar asiento (E6), historial.
-  4. **Equipaje:** documentar (E7), cambiar estado y validar talón (E8), historial.
-- `Dockerfile` (build + nginx) y servicio `web` en el compose.
+  1. **Corridas:** tarjetas de resumen, listado con filtros, crear (E1) y cancelar (E2) con el resumen de la cascada de T1.
+  2. **Detalle de corrida:** itinerario; asignar o reemplazar autobús (T7), conductor (E3) y andén (E4); boletos de la corrida.
+  3. **Venta de boletos:** corrida y tramo, mapa de asientos por tramo (los ocupados también se pueden intentar para ver T2), cotización, vender con regreso opcional (E5), cambiar asiento (E6) e historial (T6).
+  4. **Equipaje:** buscar por folio o talón, documentar (E7), cambiar estado y presentar el talón para entregar (E8), historial (T5).
+- `Dockerfile` en dos etapas (build con Node + nginx) y servicio `web` en el compose (`WEB_PORT`, 8080 por defecto). nginx reenvía `/api` a la API, así que no hace falta CORS; en desarrollo lo hace el proxy de Vite.
 
 **Listo cuando:** se puede ejecutar los 8 flujos desde la interfaz y se ve cada bloqueo de los triggers.
 
