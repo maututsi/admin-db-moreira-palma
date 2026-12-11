@@ -23,17 +23,18 @@ ordinario/
 │   │   ├── 02_triggers.sql
 │   │   └── 03_seed.sql
 │   └── tests/                   # escenarios SQL de cada trigger
-│       ├── t1_cancelar_corrida.sql
-│       ├── ...
-│       └── run_all.sh
+│       ├── _helpers.sql
+│       ├── 01_t1_cancelar_corrida.sql … 07_t7_asignar_unidad.sql
+│       └── run_all.sh, run_all.ps1
 ├── backend/
-│   ├── Dockerfile
+│   ├── Dockerfile, .env.example
 │   ├── package.json
 │   └── src/
-│       ├── app.js, server.js
+│       ├── app.js, server.js, routes.js, config.js
 │       ├── db/ (pool.js, transaction.js)
 │       ├── middlewares/ (errorHandler.js, validate.js)
-│       └── modules/ (catalogos, corridas, boletos, equipaje)
+│       ├── utils/ (errores.js, respuesta.js)
+│       └── modules/ (salud, catalogos, corridas, boletos, equipaje)
 └── frontend/
     ├── Dockerfile
     └── src/ (api/, pages/, components/)
@@ -128,13 +129,14 @@ Un script por trigger con casos **exitosos**, **bloqueados** y **verificaciones*
 
 ## Etapa 5 — Backend base
 
-- `package.json` (express, pg, zod, cors, dotenv; nodemon en dev).
-- `db/pool.js`, `db/transaction.js` (`withTransaction`).
-- `middlewares/errorHandler.js`: `P0001` → 409 (con `trigger` tomado del HINT), `23505` → 409, `23503` → 422, `23514`/`22P02` → 400.
-- `middlewares/validate.js` con zod.
+- `package.json` con Express 5, pg, zod 4 y cors. Sin `dotenv` ni `nodemon`: Node 24 trae `--env-file-if-exists` y `--watch`.
+- `db/pool.js` (NUMERIC → número; TIMESTAMP y DATE como texto para no alterar la hora) y `db/transaction.js` (`withTransaction`).
+- `middlewares/errorHandler.js`: `P0001` → 409 `REGLA_NEGOCIO` (con `trigger` tomado del HINT), `23505` → 409, `23503` → 422, `23514`/`23502`/`22P02` → 400, JSON mal formado → 400, `AppError` con su estado, lo demás → 500.
+- `middlewares/validate.js`: `validar({ params, query, body })` con zod en español; deja los datos en `req.validado`.
 - Forma de respuesta única: `{ ok, data }` / `{ ok: false, error: { code, message, trigger } }`.
-- Módulo `catalogos`: GET de terminales, rutas (con escalas), tipos de servicio, conductores, autobuses, andenes, pasajeros, descuentos.
-- `Dockerfile` del backend + servicio `api` en el compose.
+- `GET /api/health` y módulo `catalogos`: terminales, rutas, rutas/:id (con escalas y tarifas), tipos-servicio, descuentos, conductores, autobuses, andenes (`?id_terminal=`), pasajeros.
+- `Dockerfile` del backend (node:24-alpine, healthcheck) + servicio `api` en el compose, publicado en `API_PORT` (4000 por defecto).
+- Healthcheck de `db` por TCP para que la API no arranque mientras corre el seed.
 
 **Listo cuando:** `GET /api/health` y los GET de catálogos responden desde Docker.
 

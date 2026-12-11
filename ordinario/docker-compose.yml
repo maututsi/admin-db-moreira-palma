@@ -18,10 +18,33 @@ services:
     volumes:
       - rutamaya_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      # Por TCP: mientras corren los scripts de init, Postgres solo escucha por socket,
+      # así que el contenedor no se marca healthy hasta que el seed terminó.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 20
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: rutamaya-api
+    container_name: rutamaya_api
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+      PGHOST: db
+      PGPORT: 5432
+      PGUSER: ${POSTGRES_USER:-rutamaya}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-rutamaya}
+      PGDATABASE: ${POSTGRES_DB:-rutamaya}
+    ports:
+      - "${API_PORT:-4000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
 
   pgadmin:
     image: dpage/pgadmin4:8
