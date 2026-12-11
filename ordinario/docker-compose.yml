@@ -1,0 +1,40 @@
+name: rutamaya
+
+services:
+  db:
+    # La imagen copia db/init/*.sql a /docker-entrypoint-initdb.d/ (ver db/Dockerfile)
+    build:
+      context: ./db
+      dockerfile: Dockerfile
+    image: rutamaya-db
+    container_name: rutamaya_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rutamaya}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rutamaya}
+      POSTGRES_DB: ${POSTGRES_DB:-rutamaya}
+    ports:
+      - "${DB_PORT:-5433}:5432"
+    volumes:
+      - rutamaya_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pgadmin:
+    image: dpage/pgadmin4:8
+    container_name: rutamaya_pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  rutamaya_data:

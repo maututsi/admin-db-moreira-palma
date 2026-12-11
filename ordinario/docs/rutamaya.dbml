@@ -1,0 +1,325 @@
+// RutaMaya · Diagrama entidad-relación (pegar en https://dbdiagram.io)
+// Espejo de db/init/01_schema.sql
+
+Project rutamaya {
+  database_type: 'PostgreSQL'
+  Note: 'Sistema de Gestión Integral para Terminal de Autobuses RutaMaya'
+}
+
+// ===================== CATÁLOGOS =====================
+
+Table terminal {
+  id_terminal int [pk, increment]
+  clave varchar(10) [not null, unique]
+  nombre varchar(100) [not null]
+  ciudad varchar(80) [not null]
+  entidad varchar(50) [not null]
+}
+
+Table ruta {
+  id_ruta int [pk, increment]
+  clave varchar(20) [not null, unique]
+  nombre varchar(120) [not null]
+  activa boolean [not null, default: true]
+}
+
+Table ruta_escala {
+  id_ruta int [not null, ref: > ruta.id_ruta]
+  orden smallint [not null, note: '>= 1']
+  id_terminal int [not null, ref: > terminal.id_terminal]
+  km_desde_origen numeric(7,2) [not null]
+  min_desde_origen int [not null]
+  min_parada int [not null, default: 0]
+  indexes {
+    (id_ruta, orden) [pk]
+    (id_ruta, id_terminal) [unique]
+  }
+}
+
+Table tipo_servicio {
+  id_tipo_servicio int [pk, increment]
+  nombre varchar(30) [not null, unique]
+}
+
+Table tarifa_tramo {
+  id_ruta int [not null]
+  orden_origen smallint [not null, note: 'tramo orden_origen → orden_origen + 1']
+  id_tipo_servicio int [not null, ref: > tipo_servicio.id_tipo_servicio]
+  precio numeric(10,2) [not null]
+  indexes {
+    (id_ruta, orden_origen, id_tipo_servicio) [pk]
+  }
+}
+
+Table tipo_descuento {
+  id_tipo_descuento int [pk, increment]
+  clave varchar(20) [not null, unique]
+  descripcion varchar(100) [not null]
+  porcentaje numeric(5,2) [not null]
+}
+
+Table tipo_licencia {
+  id_tipo_licencia int [pk, increment]
+  clave varchar(5) [not null, unique]
+  descripcion varchar(150) [not null]
+}
+
+Table conductor {
+  id_conductor int [pk, increment]
+  nombre varchar(80) [not null]
+  apellidos varchar(100) [not null]
+  num_licencia varchar(20) [not null, unique]
+  id_tipo_licencia int [not null, ref: > tipo_licencia.id_tipo_licencia]
+  fecha_vencimiento_licencia date [not null]
+  activo boolean [not null, default: true]
+}
+
+Table distribucion_asientos {
+  id_distribucion int [pk, increment]
+  nombre varchar(60) [not null, unique]
+  total_asientos smallint [not null]
+}
+
+Table asiento {
+  id_asiento int [pk, increment]
+  id_distribucion int [not null, ref: > distribucion_asientos.id_distribucion]
+  numero smallint [not null]
+  ubicacion varchar(10) [not null, note: 'VENTANA | PASILLO']
+  indexes {
+    (id_distribucion, numero) [unique]
+    (id_asiento, id_distribucion) [unique]
+  }
+}
+
+Table autobus {
+  id_autobus int [pk, increment]
+  num_economico varchar(10) [not null, unique]
+  placas varchar(10) [not null, unique]
+  marca varchar(40)
+  modelo varchar(40)
+  anio smallint
+  id_distribucion int [not null, ref: > distribucion_asientos.id_distribucion]
+  id_tipo_licencia_requerida int [not null, ref: > tipo_licencia.id_tipo_licencia]
+  estado_mantenimiento varchar(20) [not null, default: 'OPERATIVO', note: 'OPERATIVO | EN_MANTENIMIENTO | FUERA_DE_SERVICIO']
+  indexes {
+    (id_autobus, id_distribucion) [unique]
+  }
+}
+
+Table anden {
+  id_anden int [pk, increment]
+  id_terminal int [not null, ref: > terminal.id_terminal]
+  numero smallint [not null]
+  tipo_operacion varchar(10) [not null, note: 'ABORDAJE | DESCENSO | PASO']
+  cupo_maximo smallint [not null, note: '> 0']
+  indexes {
+    (id_terminal, numero) [unique]
+  }
+}
+
+Table pasajero {
+  id_pasajero int [pk, increment]
+  nombre varchar(80) [not null]
+  apellidos varchar(100) [not null]
+  fecha_nacimiento date
+  telefono varchar(15)
+  correo varchar(120)
+}
+
+// ===================== OPERACIÓN =====================
+
+Table corrida {
+  id_corrida int [pk, increment]
+  id_ruta int [not null, ref: > ruta.id_ruta]
+  id_tipo_servicio int [not null, ref: > tipo_servicio.id_tipo_servicio]
+  id_distribucion int [not null, ref: > distribucion_asientos.id_distribucion]
+  fecha_hora_salida_prog timestamp [not null]
+  fecha_hora_llegada_prog timestamp [not null]
+  estado varchar(15) [not null, default: 'PROGRAMADA', note: 'PROGRAMADA | EN_RUTA | FINALIZADA | CANCELADA']
+  fecha_creacion timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  indexes {
+    (id_corrida, id_ruta) [unique]
+    (id_corrida, id_distribucion) [unique]
+    (estado, fecha_hora_salida_prog)
+  }
+}
+
+Table corrida_escala {
+  id_corrida int [not null]
+  id_ruta int [not null]
+  orden smallint [not null]
+  llegada_prog timestamp [note: 'NULL en el origen']
+  salida_prog timestamp [note: 'NULL en el destino final']
+  llegada_real timestamp
+  salida_real timestamp
+  indexes {
+    (id_corrida, orden) [pk]
+  }
+}
+
+Table asignacion_unidad {
+  id_asignacion_unidad int [pk, increment]
+  id_corrida int [not null]
+  id_autobus int [not null]
+  id_distribucion int [not null]
+  estado_asignacion varchar(15) [not null, default: 'ASIGNADA', note: 'ASIGNADA | LIBERADO | REEMPLAZADA']
+  motivo varchar(200)
+  fecha_asignacion timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  fecha_liberacion timestamp
+  Note: 'Índice único parcial: un solo autobús ASIGNADA por corrida'
+}
+
+Table asignacion_conductor {
+  id_asignacion_conductor int [pk, increment]
+  id_corrida int [not null, ref: > corrida.id_corrida]
+  id_conductor int [not null, ref: > conductor.id_conductor]
+  rol varchar(10) [not null, note: 'TITULAR | RELEVO']
+  estado_asignacion varchar(15) [not null, default: 'ASIGNADA', note: 'ASIGNADA | LIBERADO | REEMPLAZADA']
+  motivo varchar(200)
+  fecha_asignacion timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  fecha_liberacion timestamp
+  Note: 'Índices únicos parciales: un rol y un conductor ASIGNADA por corrida'
+}
+
+Table asignacion_anden {
+  id_asignacion_anden int [pk, increment]
+  id_corrida int [not null]
+  orden_escala smallint [not null]
+  id_anden int [not null, ref: > anden.id_anden]
+  tipo_movimiento varchar(10) [not null, note: 'LLEGADA | SALIDA']
+  hora_inicio_prog timestamp [not null]
+  hora_fin_prog timestamp [not null]
+  hora_inicio_real timestamp
+  hora_fin_real timestamp
+  estado_ocupacion varchar(15) [not null, default: 'PROGRAMADA', note: 'PROGRAMADA | OCUPADA | LIBERADA | CANCELADA']
+}
+
+// ===================== VENTA =====================
+
+Table boleto {
+  id_boleto int [pk, increment]
+  folio varchar(20) [not null, unique]
+  id_corrida int [not null]
+  id_distribucion int [not null]
+  id_asiento int [not null]
+  id_pasajero int [not null, ref: > pasajero.id_pasajero]
+  orden_escala_origen smallint [not null]
+  orden_escala_destino smallint [not null, note: '> orden_escala_origen']
+  id_tipo_descuento int [not null, ref: > tipo_descuento.id_tipo_descuento]
+  precio_base numeric(10,2) [not null]
+  monto_descuento numeric(10,2) [not null, default: 0]
+  total numeric(10,2) [note: 'GENERATED: precio_base - monto_descuento']
+  estado varchar(15) [not null, default: 'EMITIDO', note: 'EMITIDO | CONFIRMADO | USADO | CANCELADO']
+  id_boleto_regreso int [ref: - boleto.id_boleto, note: 'viaje redondo']
+  observacion_cambio varchar(200)
+  fecha_emision timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  fecha_cancelacion timestamp
+  indexes {
+    (id_boleto, id_corrida) [unique]
+    (id_corrida, id_asiento) [note: 'parcial: estado EMITIDO/CONFIRMADO']
+  }
+}
+
+Table pago {
+  id_pago int [pk, increment]
+  id_boleto int [not null, ref: > boleto.id_boleto]
+  tipo varchar(10) [not null, note: 'PAGO | REEMBOLSO']
+  metodo varchar(15) [not null, note: 'EFECTIVO | TARJETA | TRANSFERENCIA']
+  monto numeric(10,2) [not null]
+  referencia varchar(50)
+  fecha_pago timestamp [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table historial_boleto {
+  id_historial int [pk, increment]
+  id_boleto int [not null, ref: > boleto.id_boleto]
+  tipo_cambio varchar(20) [not null, note: 'EMISION | CAMBIO_ASIENTO | CAMBIO_TRAMO | CAMBIO_HORARIO | CANCELACION | CAMBIO_ESTADO']
+  id_corrida_ant int
+  id_corrida_nuevo int
+  id_asiento_ant int
+  id_asiento_nuevo int
+  origen_ant smallint
+  origen_nuevo smallint
+  destino_ant smallint
+  destino_nuevo smallint
+  estado_ant varchar(15)
+  estado_nuevo varchar(15)
+  fecha_cambio timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  observacion varchar(200)
+}
+
+// ===================== EQUIPAJE =====================
+
+Table equipaje {
+  id_equipaje int [pk, increment]
+  id_boleto int [not null]
+  id_corrida int [not null]
+  codigo_talon varchar(20) [not null, unique]
+  descripcion varchar(200) [not null]
+  peso_kg numeric(5,2) [not null, note: '0 < peso <= 50']
+  estado varchar(25) [not null, default: 'DOCUMENTADO', note: 'DOCUMENTADO | EN_TRANSITO | DESCARGADO | ENTREGADO | DEVOLUCION_PENDIENTE | DEVUELTO']
+  validado_por_talon boolean [not null, default: false]
+  fecha_documentacion timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  fecha_entrega timestamp
+  observacion_estado varchar(200)
+}
+
+Table historial_equipaje {
+  id_historial int [pk, increment]
+  id_equipaje int [not null, ref: > equipaje.id_equipaje]
+  estado_anterior varchar(25)
+  estado_nuevo varchar(25) [not null]
+  fecha_cambio timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  observacion varchar(200)
+}
+
+// ===================== LLAVES FORÁNEAS COMPUESTAS =====================
+
+Ref: tarifa_tramo.(id_ruta, orden_origen) > ruta_escala.(id_ruta, orden)
+Ref: corrida_escala.(id_corrida, id_ruta) > corrida.(id_corrida, id_ruta)
+Ref: corrida_escala.(id_ruta, orden) > ruta_escala.(id_ruta, orden)
+Ref: asignacion_unidad.(id_corrida, id_distribucion) > corrida.(id_corrida, id_distribucion)
+Ref: asignacion_unidad.(id_autobus, id_distribucion) > autobus.(id_autobus, id_distribucion)
+Ref: asignacion_anden.(id_corrida, orden_escala) > corrida_escala.(id_corrida, orden)
+Ref: boleto.(id_corrida, id_distribucion) > corrida.(id_corrida, id_distribucion)
+Ref: boleto.(id_asiento, id_distribucion) > asiento.(id_asiento, id_distribucion)
+Ref: boleto.(id_corrida, orden_escala_origen) > corrida_escala.(id_corrida, orden)
+Ref: boleto.(id_corrida, orden_escala_destino) > corrida_escala.(id_corrida, orden)
+Ref: equipaje.(id_boleto, id_corrida) > boleto.(id_boleto, id_corrida) [update: cascade]
+
+// ===================== AGRUPACIÓN VISUAL =====================
+
+TableGroup catalogos {
+  terminal
+  ruta
+  ruta_escala
+  tipo_servicio
+  tarifa_tramo
+  tipo_descuento
+  tipo_licencia
+  conductor
+  distribucion_asientos
+  asiento
+  autobus
+  anden
+  pasajero
+}
+
+TableGroup operacion {
+  corrida
+  corrida_escala
+  asignacion_unidad
+  asignacion_conductor
+  asignacion_anden
+}
+
+TableGroup venta {
+  boleto
+  pago
+  historial_boleto
+}
+
+TableGroup equipaje_bodega {
+  equipaje
+  historial_equipaje
+}

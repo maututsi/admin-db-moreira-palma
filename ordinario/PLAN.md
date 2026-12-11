@@ -1,0 +1,199 @@
+# Plan de implementación — Terminal RutaMaya (Proyecto Ordinario)
+
+**Stack:** PostgreSQL 16 · Node + Express + `pg` (sin ORM, capas Controller → Service → Repository) · React + Vite · Docker Compose (+ pgAdmin)
+
+**Referencias de requisitos:** P1–P5 (problemática), T1–T5 (triggers del PDF) + T6 (`trg_after_auditar_boleto`, adicional), E1–E8 (endpoints).
+
+---
+
+## Estructura objetivo
+
+```
+ordinario/
+├── docker-compose.yml
+├── .env.example
+├── README.md
+├── PLAN.md
+├── docs/
+│   └── rutamaya.dbml            # diagrama (dbdiagram.io)
+├── db/
+│   ├── Dockerfile               # FROM postgres:16 + COPY init/ → /docker-entrypoint-initdb.d/
+│   ├── init/
+│   │   ├── 01_schema.sql
+│   │   ├── 02_triggers.sql
+│   │   └── 03_seed.sql
+│   └── tests/                   # escenarios SQL de cada trigger
+│       ├── t1_cancelar_corrida.sql
+│       ├── ...
+│       └── run_all.sh
+├── backend/
+│   ├── Dockerfile
+│   ├── package.json
+│   └── src/
+│       ├── app.js, server.js
+│       ├── db/ (pool.js, transaction.js)
+│       ├── middlewares/ (errorHandler.js, validate.js)
+│       └── modules/ (catalogos, corridas, boletos, equipaje)
+└── frontend/
+    ├── Dockerfile
+    └── src/ (api/, pages/, components/)
+```
+
+---
+
+## Etapa 0 — Andamiaje del repo y Docker base
+
+- Crear la estructura de carpetas de arriba.
+- `db/Dockerfile` (postgres:16) que copia `db/init/*.sql` a `/docker-entrypoint-initdb.d/`.
+- `docker-compose.yml` con `db` (construido desde `db/Dockerfile`) y `pgadmin`; volumen nombrado para los datos.
+- `.env.example` con usuario, contraseña, BD y puertos (el `.env` real no se versiona).
+- `.gitignore` (node_modules, .env, dist).
+
+**Listo cuando:** `docker compose up db pgadmin` levanta Postgres vacío y pgAdmin se conecta.
+
+> Nota: los scripts de `initdb` solo se ejecutan con el volumen vacío y van dentro de la imagen. Al cambiar un `.sql`: `docker compose down -v && docker compose up --build`.
+
+---
+
+## Etapa 1 — Modelo de datos (diagrama + `01_schema.sql`)
+
+- `docs/rutamaya.dbml` con las 4 áreas: catálogos, operación, venta y equipaje.
+- `01_schema.sql`:
+  - Tablas con PK, FK, `NOT NULL`, `UNIQUE` y `CHECK` (estados como `VARCHAR` + `CHECK`).
+  - `ruta_escala` con PK `(id_ruta, orden)`; `corrida_escala` con PK `(id_corrida, orden)`.
+  - Asientos por `distribucion_asientos` (no por autobús).
+  - `boleto`: `CHECK (orden_escala_destino > orden_escala_origen)`, `observacion_cambio`.
+  - `equipaje`: FK compuesta `(id_boleto, id_corrida)` → `boleto`; `codigo_talon UNIQUE`.
+  - `anden.cupo_maximo NOT NULL CHECK (> 0)`.
+  - Índices para los triggers: `boleto(id_corrida, id_asiento)`, `asignacion_conductor(id_conductor)`, `asignacion_anden(id_anden)`, `equipaje(id_corrida)`.
+
+**Listo cuando:** el schema corre limpio en el contenedor y el diagrama coincide con las tablas.
+
+---
+
+## Etapa 2 — Triggers (`02_triggers.sql`)
+
+| # | Trigger | Ajustes sobre el PDF |
+|---|---|---|
+| T1 | `trg_after_cancelar_corrida` | Ninguno |
+| T2 | `trg_before_boleto_traslape` | Validar además que origen/destino existan en las escalas de la ruta |
+| T3 | `trg_before_asignar_conductor` | + compatibilidad licencia del conductor ↔ licencia requerida por la unidad asignada |
+| T4 | `trg_before_asignar_anden` | Ninguno (`cupo_maximo` ya es `NOT NULL`) |
+| T5 | `trg_after_update_equipaje` | Ninguno |
+| T6 | `trg_after_auditar_boleto` | Nuevo: historial de boletos (P2) |
+
+- Todos los `RAISE EXCEPTION` con `USING HINT = '<nombre_trigger>'` para que el backend identifique qué trigger bloqueó.
+
+**Listo cuando:** los triggers se crean sin error después del schema.
+
+---
+
+## Etapa 3 — Seed (`03_seed.sql`)
+
+- Catálogos que pide el PDF: terminales, rutas con escalas, andenes, autobuses y conductores.
+- Catálogos de soporte: tipos de servicio, tarifas por tramo, tipos de descuento, tipos de licencia, distribuciones y asientos.
+- Datos pensados para la demo:
+  - Ruta Mérida → Valladolid → Cancún → Playa del Carmen (y 1–2 rutas más).
+  - Un conductor con licencia **vencida**, uno con licencia de tipo **incompatible** y varios válidos.
+  - Un andén con `cupo_maximo = 1` para provocar el bloqueo de T4.
+  - Autobuses de distintas distribuciones y uno en mantenimiento.
+- Algunos pasajeros de prueba (no hay endpoint para crearlos).
+
+**Listo cuando:** `docker compose down -v && docker compose up --build db` deja la BD poblada y lista.
+
+---
+
+## Etapa 4 — Pruebas SQL de triggers (`db/tests/`)
+
+Un script por trigger con caso **exitoso** y caso **bloqueado**, cada uno dentro de `BEGIN … ROLLBACK` para no ensuciar la BD:
+
+- T1: cancelar corrida → verificar boletos, asignaciones, andén y equipaje.
+- T2: vender 1→2 y 2→4 en el mismo asiento (OK); 1→3 (rechazo).
+- T3: licencia vencida, licencia incompatible, traslape y descanso < 8 h (4 rechazos) + asignación válida.
+- T4: llenar el cupo y rechazar la siguiente asignación en la misma ventana.
+- T5: marcar ENTREGADO sin talón (rechazo); con talón y fecha (OK); revisar `historial_equipaje`.
+- T6: cambio de asiento y cancelación → revisar `historial_boleto`.
+- `run_all.sh` que los ejecute con `psql` dentro del contenedor.
+
+**Listo cuando:** todos los escenarios dan el resultado esperado. Sirve también como evidencia para el reporte.
+
+---
+
+## Etapa 5 — Backend base
+
+- `package.json` (express, pg, zod, cors, dotenv; nodemon en dev).
+- `db/pool.js`, `db/transaction.js` (`withTransaction`).
+- `middlewares/errorHandler.js`: `P0001` → 409 (con `trigger` tomado del HINT), `23505` → 409, `23503` → 422, `23514`/`22P02` → 400.
+- `middlewares/validate.js` con zod.
+- Forma de respuesta única: `{ ok, data }` / `{ ok: false, error: { code, message, trigger } }`.
+- Módulo `catalogos`: GET de terminales, rutas (con escalas), tipos de servicio, conductores, autobuses, andenes, pasajeros, descuentos.
+- `Dockerfile` del backend + servicio `api` en el compose.
+
+**Listo cuando:** `GET /api/health` y los GET de catálogos responden desde Docker.
+
+---
+
+## Etapa 6 — Endpoints transaccionales (E1–E8) + consultas
+
+| # | Endpoint | Módulo | Notas |
+|---|---|---|---|
+| E1 | `POST /api/corridas` | corridas | Crea la corrida y genera su `corrida_escala` a partir de `ruta_escala` (en una transacción) |
+| E2 | `PATCH /api/corridas/:id/cancelar` | corridas | Devuelve el resumen de lo que T1 cambió en cascada |
+| E3 | `POST /api/corridas/:id/asignar-conductor` | corridas | Rol TITULAR/RELEVO |
+| E4 | `POST /api/corridas/:id/asignar-anden` | corridas | |
+| E5 | `POST /api/boletos` | boletos | Calcula el total con tarifa por tramo + descuento; registra el pago |
+| E6 | `PATCH /api/boletos/:id/cambiar-asiento` | boletos | Acepta `observacion_cambio` |
+| E7 | `POST /api/boletos/:id/equipaje` | equipaje | Genera el `codigo_talon` |
+| E8 | `PATCH /api/equipaje/:id/estado` | equipaje | |
+
+Además se necesita un endpoint para asignar unidad a la corrida (`POST /api/corridas/:id/asignar-unidad`): T3 lo requiere para revisar la licencia y E5 para saber qué asientos hay.
+
+Consultas de apoyo para el frontend:
+- `GET /api/corridas` y `GET /api/corridas/:id` (detalle con asignaciones, andenes y boletos).
+- `GET /api/corridas/:id/asientos?origen=&destino=` (disponibilidad por tramo).
+- `GET /api/boletos/:id/historial`, `GET /api/equipaje/:id/historial`.
+
+**Listo cuando:** cada endpoint responde bien en su caso válido y devuelve el 409 con el nombre del trigger en su caso bloqueado (probado con un archivo `.http` o una colección de Postman/Thunder Client).
+
+---
+
+## Etapa 7 — Frontend (React + Vite)
+
+- Cliente `api/` que normalice las respuestas `{ ok, data | error }`.
+- Componente de notificación que muestre los errores **con el nombre del trigger** que bloqueó.
+- Pantallas:
+  1. **Corridas:** listado + crear (E1) + cancelar (E2) con el resumen de la cascada.
+  2. **Detalle de corrida:** asignar unidad, conductor (E3) y andén (E4); itinerario de escalas.
+  3. **Venta de boletos:** elegir corrida y tramo, mapa de asientos por tramo, vender (E5), cambiar asiento (E6), historial.
+  4. **Equipaje:** documentar (E7), cambiar estado y validar talón (E8), historial.
+- `Dockerfile` (build + nginx) y servicio `web` en el compose.
+
+**Listo cuando:** se puede ejecutar los 8 flujos desde la interfaz y se ve cada bloqueo de los triggers.
+
+---
+
+## Etapa 8 — Integración y guion de demo
+
+- `docker compose up --build` levanta db, pgadmin, api y web desde cero.
+- Guion de demo paso a paso que recorra los 6 triggers (caso OK → caso bloqueado), en el orden: crear corrida → asignar unidad/conductor/andén → vender boletos por tramo → equipaje → entregar → cancelar corrida.
+- Revisar que el guion funcione con la BD recién creada (`down -v`).
+
+---
+
+## Etapa 9 — Documentación y entrega
+
+- `README.md`: requisitos, cómo levantar, puertos, credenciales de ejemplo y cómo correr las pruebas.
+- Diagrama exportado (PNG/PDF) desde el DBML.
+- Reporte con evidencias: capturas de las pruebas SQL y de la interfaz mostrando cada trigger.
+
+---
+
+## Dependencias entre etapas
+
+```
+0 → 1 → 2 → 3 → 4
+        1 → 5 ─┐
+     2, 3 ─────┴→ 6 → 7 → 8 → 9
+```
+
+La etapa 5 puede empezar en cuanto exista el schema (1). El frontend (7) puede empezar con datos simulados una vez acordada la forma de las respuestas en la etapa 5.
