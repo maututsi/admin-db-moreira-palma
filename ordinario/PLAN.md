@@ -75,14 +75,17 @@ ordinario/
 
 | # | Trigger | Ajustes sobre el PDF |
 |---|---|---|
-| T1 | `trg_after_cancelar_corrida` | Ninguno |
-| T2 | `trg_before_boleto_traslape` | Validar además que origen/destino existan en las escalas de la ruta |
-| T3 | `trg_before_asignar_conductor` | + compatibilidad licencia del conductor ↔ licencia requerida por la unidad asignada |
-| T4 | `trg_before_asignar_anden` | Ninguno (`cupo_maximo` ya es `NOT NULL`) |
-| T5 | `trg_after_update_equipaje` | Ninguno |
+| T1 | `trg_after_cancelar_corrida` | También registra `fecha_liberacion` de la unidad y deja observación en boletos y equipaje |
+| T2 | `trg_before_boleto_traslape` | Bloquea la corrida (`FOR UPDATE`) y no admite boletos activos en corridas CANCELADA/FINALIZADA. Que origen/destino existan lo garantiza la FK a `corrida_escala` |
+| T3 | `trg_before_asignar_conductor` | Conductor activo, corrida vigente, exige autobús asignado, licencia ↔ autobús, descanso de 8 h en ambos sentidos |
+| T4 | `trg_before_asignar_anden` | Andén de la terminal de la escala y tipo acorde al movimiento (`cupo_maximo` ya es `NOT NULL`) |
+| T5 | `trg_after_update_equipaje` | También en INSERT, para registrar el `DOCUMENTADO` inicial |
 | T6 | `trg_after_auditar_boleto` | Nuevo: historial de boletos (P2) |
+| T7 | `trg_before_asignar_unidad` | Nuevo: autobús OPERATIVO, sin traslape y compatible con la licencia de los conductores asignados (P3) |
 
 - Todos los `RAISE EXCEPTION` con `USING HINT = '<nombre_trigger>'` para que el backend identifique qué trigger bloqueó.
+- T2, T3, T4 y T7 bloquean la fila padre con `SELECT ... FOR UPDATE` para que dos transacciones simultáneas no pasen la validación a la vez.
+- Nota para la etapa 6: `observacion_cambio` y `observacion_estado` persisten en la fila; el service debe mandarlas en cada UPDATE (aunque sea `NULL`) para no repetir la nota anterior en el historial.
 
 **Listo cuando:** los triggers se crean sin error después del schema.
 
