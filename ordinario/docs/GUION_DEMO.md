@@ -37,7 +37,7 @@ docker compose up -d --build
 
 En la barra lateral debe verse **Sistema en línea**.
 
-> Si el puerto 5433 está ocupado por otro Postgres, antes de `up` ejecuta `$env:DB_PORT=5434`.
+> Si el puerto 5434 está ocupado por otro Postgres, antes de `up` ejecuta `$env:DB_PORT=5435`.
 
 ## 1. E1 · Crear corrida
 

@@ -44,12 +44,12 @@ La primera vez tarda 2–3 minutos (descarga imágenes y compila). La base se cr
 | Interfaz | http://localhost:8080 | — |
 | API | http://localhost:4000/api/health | — |
 | pgAdmin | http://localhost:5050 | `admin@example.com` / `admin` (el servidor **RutaMaya** ya está registrado; contraseña `rutamaya`) |
-| PostgreSQL | `localhost:5433` | usuario, contraseña y BD: `rutamaya` |
+| PostgreSQL | `localhost:5434` | usuario, contraseña y BD: `rutamaya` |
 
-Los puertos y credenciales se cambian copiando `.env.example` como `.env`. Si el 5433 ya está ocupado por otro Postgres:
+Los puertos y credenciales se cambian copiando `.env.example` como `.env`. Si el 5434 ya está ocupado por otro Postgres:
 
 ```powershell
-$env:DB_PORT=5434; docker compose up -d --build
+$env:DB_PORT=5435; docker compose up -d --build
 ```
 
 Para volver a la base recién creada (los scripts de init solo corren con el volumen vacío):
