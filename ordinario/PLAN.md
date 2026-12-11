@@ -191,9 +191,10 @@ Pruebas:
 
 ## Etapa 8 — Integración y guion de demo
 
-- `docker compose up --build` levanta db, pgadmin, api y web desde cero.
-- Guion de demo paso a paso que recorra los 6 triggers (caso OK → caso bloqueado), en el orden: crear corrida → asignar unidad/conductor/andén → vender boletos por tramo → equipaje → entregar → cancelar corrida.
-- Revisar que el guion funcione con la BD recién creada (`down -v`).
+- `docker compose up --build` levanta db, api, web y pgadmin desde cero (≈ 2–3 min la primera vez).
+- `pgadmin/servers.json` montado en el contenedor: pgAdmin arranca con el servidor RutaMaya registrado (solo pide la contraseña).
+- `docs/GUION_DEMO.md`: recorrido de ~15 min por la interfaz con los datos del seed que muestra E1–E8 y T1–T7 (caso bloqueado → caso válido), en el orden: crear corrida → asignar autobús, conductor y andén → vender por tramo → cambiar asiento → documentar y entregar equipaje → cancelar corrida. Cierra con la evidencia sin interfaz (pruebas SQL, pruebas de la API y `requests.http`).
+- Verificado con la BD recién creada (`down -v`): los 31 pasos del guion dan el resultado esperado.
 
 ---
 
