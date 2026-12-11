@@ -200,9 +200,10 @@ Pruebas:
 
 ## Etapa 9 — Documentación y entrega
 
-- `README.md`: requisitos, cómo levantar, puertos, credenciales de ejemplo y cómo correr las pruebas.
-- Diagrama exportado (PNG/PDF) desde el DBML.
-- Reporte con evidencias: capturas de las pruebas SQL y de la interfaz mostrando cada trigger.
+- ✅ `README.md`: stack, cómo levantar (servicios, puertos y credenciales), estructura, modelo de datos y triggers, API y códigos de error, interfaz, pruebas y desarrollo sin Docker.
+- ✅ `docs/rutamaya.dbml` validado con `@dbml/core` contra la BD real (23 tablas, 159 columnas, 31 relaciones).
+- ⬜ Diagrama exportado (PNG/PDF) desde dbdiagram.io (lo exporta el autor).
+- ⬜ Reporte con evidencias: capturas de las pruebas SQL y de la interfaz mostrando cada trigger.
 
 ---
 
