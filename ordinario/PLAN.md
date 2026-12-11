@@ -109,15 +109,18 @@ ordinario/
 
 ## Etapa 4 — Pruebas SQL de triggers (`db/tests/`)
 
-Un script por trigger con caso **exitoso** y caso **bloqueado**, cada uno dentro de `BEGIN … ROLLBACK` para no ensuciar la BD:
+Un script por trigger con casos **exitosos**, **bloqueados** y **verificaciones** del estado, dentro de `BEGIN … ROLLBACK` para no ensuciar la BD. Cada script crea sus propias corridas 30 días adelante usando los catálogos del seed, así que no depende de la operación de demo.
 
-- T1: cancelar corrida → verificar boletos, asignaciones, andén y equipaje.
-- T2: vender 1→2 y 2→4 en el mismo asiento (OK); 1→3 (rechazo).
-- T3: licencia vencida, licencia incompatible, traslape y descanso < 8 h (4 rechazos) + asignación válida.
-- T4: llenar el cupo y rechazar la siguiente asignación en la misma ventana.
-- T5: marcar ENTREGADO sin talón (rechazo); con talón y fecha (OK); revisar `historial_equipaje`.
-- T6: cambio de asiento y cancelación → revisar `historial_boleto`.
-- `run_all.sh` que los ejecute con `psql` dentro del contenedor.
+- `_helpers.sql`: funciones en `pg_temp` (`debe_pasar`, `debe_bloquear` que compara el `HINT`, `verificar`, `resumen`) y atajos de dominio (`crear_corrida`, `asignar_*`, `vender`, `documentar`).
+- T1: cancelar corrida → boletos, conductores, unidad, andenes, equipaje e historiales; reutilizar los recursos liberados.
+- T2: 1→2 y 2→4 en el mismo asiento (OK); 1→3, 3→4, 1→4, cambio a asiento ocupado, reactivación y corrida cancelada (rechazos).
+- T3: licencia vencida o por vencer, baja, licencia incompatible, corrida sin bus o cancelada, traslape y descanso < 8 h en ambos sentidos.
+- T4: cupo 1 y cupo 2, liberación y reactivación, tipo de andén y terminal.
+- T5: ENTREGADO sin talón o sin fecha (rechazo), cadena completa e `historial_equipaje`.
+- T6: cada tipo de cambio en `historial_boleto`; lo rechazado o no auditado no se registra.
+- T7: bus en mantenimiento o fuera de servicio, traslape, reasignación por falla con licencia incompatible, corrida cancelada o inexistente.
+- `run_all.sh` (bash) y `run_all.ps1` (PowerShell) envían cada script a `psql` dentro del contenedor y fallan si algún caso falla.
+- `.gitattributes` fuerza LF en los `.sh`.
 
 **Listo cuando:** todos los escenarios dan el resultado esperado. Sirve también como evidencia para el reporte.
 
